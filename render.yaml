@@ -1,0 +1,17 @@
+# Despliegue en Render (render.com) con base de datos en Supabase y autenticación JWT.
+services:
+  - type: web
+    name: inventario-papeleria-api
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      # Clave con la que se firman los JWT. Render la genera aleatoria; no la compartas.
+      - key: SECRET_KEY
+        generateValue: true
+      - key: TOKEN_EXPIRE_MINUTES
+        value: "720"
+
