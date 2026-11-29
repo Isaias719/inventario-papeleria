@@ -55,6 +55,32 @@ data class Movimiento(
     val fecha: String,
 )
 
+// ---- Ventas / Carrito de compras ----
+data class ItemVentaIn(
+    @SerializedName("producto_id") val productoId: Int,
+    val cantidad: Int,
+)
+
+data class VentaIn(val items: List<ItemVentaIn>)
+
+data class ItemVentaOut(
+    val id: Int,
+    @SerializedName("producto_id") val productoId: Int?,
+    @SerializedName("nombre_producto") val nombreProducto: String,
+    val cantidad: Int,
+    @SerializedName("precio_unitario") val precioUnitario: Double,
+    val subtotal: Double,
+)
+
+data class VentaOut(
+    val id: Int,
+    val fecha: String,
+    val total: Double,
+    @SerializedName("usuario_id") val usuarioId: Int?,
+    @SerializedName("usuario_nombre") val usuarioNombre: String?,
+    val detalles: List<ItemVentaOut> = emptyList(),
+)
+
 data class Usuario(
     val id: Int,
     val email: String,
@@ -131,6 +157,16 @@ interface InventarioApi {
 
     @PUT("usuarios/{id}/activo")
     suspend fun activarUsuario(@Path("id") id: Int, @Body datos: ActivoIn): Usuario
+
+    // ---- Ventas ----
+    @POST("ventas")
+    suspend fun registrarVenta(@Body venta: VentaIn): VentaOut
+
+    @GET("ventas")
+    suspend fun listarVentas(): List<VentaOut>
+
+    @GET("ventas/{id}")
+    suspend fun obtenerVenta(@Path("id") id: Int): VentaOut
 }
 
 object Net {

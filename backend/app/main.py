@@ -247,6 +247,150 @@ def resumen(db: Session = Depends(get_db)):
     )
 
 
+# ---------- ventas / carrito de compra ----------
+
+@router.post("/ventas", response_model=schemas.VentaSalida, status_code=201)
+def registrar_venta(
+    datos: schemas.VentaCrear,
+    db: Session = Depends(get_db),
+    usuario: models.Usuario = Depends(usuario_actual),
+):
+    if not datos.items:
+        raise HTTPException(status_code=400, detail="La venta debe tener al menos un producto")
+
+    cantidades_por_producto: dict[int, int] = {}
+    for item in datos.items:
+        cantidades_por_producto[item.producto_id] = (
+            cantidades_por_producto.get(item.producto_id, 0) + item.cantidad
+        )
+
+    productos_db: dict[int, models.Producto] = {}
+    for prod_id, cant in cantidades_por_producto.items():
+        p = db.get(models.Producto, prod_id)
+        if p is None:
+            raise HTTPException(status_code=404, detail=f"Producto con id {prod_id} no encontrado")
+        if cant > p.stock:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Stock insuficiente para '{p.nombre}': disponibles {p.stock}, solicitados {cant}",
+            )
+        productos_db[prod_id] = p
+
+    venta = models.Venta(usuario_id=usuario.id, total=0.0)
+    db.add(venta)
+    db.flush()
+
+    total_venta = 0.0
+    detalles = []
+
+    for prod_id, cant in cantidades_por_producto.items():
+        p = productos_db[prod_id]
+        p.stock -= cant
+        p.actualizado = ahora()
+
+        subtotal = round(float(p.precio * cant), 2)
+        total_venta += subtotal
+
+        db.add(
+            models.Movimiento(
+                producto_id=p.id,
+                tipo="salida",
+                cantidad=cant,
+                nota=f"Venta #{venta.id}",
+            )
+        )
+
+        detalle = models.VentaDetalle(
+            venta_id=venta.id,
+            producto_id=p.id,
+            nombre_producto=p.nombre,
+            cantidad=cant,
+            precio_unitario=float(p.precio),
+            subtotal=subtotal,
+        )
+        db.add(detalle)
+        detalles.append(detalle)
+
+    venta.total = round(total_venta, 2)
+    db.commit()
+    db.refresh(venta)
+
+    return schemas.VentaSalida(
+        id=venta.id,
+        fecha=venta.fecha,
+        total=venta.total,
+        usuario_id=usuario.id,
+        usuario_nombre=usuario.nombre,
+        detalles=[
+            schemas.ItemVentaSalida(
+                id=d.id,
+                producto_id=d.producto_id,
+                nombre_producto=d.nombre_producto,
+                cantidad=d.cantidad,
+                precio_unitario=d.precio_unitario,
+                subtotal=d.subtotal,
+            )
+            for d in venta.detalles
+        ],
+    )
+
+
+@router.get("/ventas", response_model=list[schemas.VentaSalida])
+def listar_ventas(db: Session = Depends(get_db)):
+    ventas = db.scalars(
+        select(models.Venta).order_by(models.Venta.id.desc()).limit(50)
+    ).all()
+    resultado = []
+    for v in ventas:
+        resultado.append(
+            schemas.VentaSalida(
+                id=v.id,
+                fecha=v.fecha,
+                total=v.total,
+                usuario_id=v.usuario_id,
+                usuario_nombre=v.usuario.nombre if v.usuario else None,
+                detalles=[
+                    schemas.ItemVentaSalida(
+                        id=d.id,
+                        producto_id=d.producto_id,
+                        nombre_producto=d.nombre_producto,
+                        cantidad=d.cantidad,
+                        precio_unitario=d.precio_unitario,
+                        subtotal=d.subtotal,
+                    )
+                    for d in v.detalles
+                ],
+            )
+        )
+    return resultado
+
+
+@router.get("/ventas/{venta_id}", response_model=schemas.VentaSalida)
+def obtener_venta(venta_id: int, db: Session = Depends(get_db)):
+    v = db.get(models.Venta, venta_id)
+    if v is None:
+        raise HTTPException(status_code=404, detail="Venta no encontrada")
+    return schemas.VentaSalida(
+        id=v.id,
+        fecha=v.fecha,
+        total=v.total,
+        usuario_id=v.usuario_id,
+        usuario_nombre=v.usuario.nombre if v.usuario else None,
+        detalles=[
+            schemas.ItemVentaSalida(
+                id=d.id,
+                producto_id=d.producto_id,
+                nombre_producto=d.nombre_producto,
+                cantidad=d.cantidad,
+                precio_unitario=d.precio_unitario,
+                subtotal=d.subtotal,
+            )
+            for d in v.detalles
+        ],
+    )
+
+
+
 @app.get("/health", include_in_schema=False)
 def health():
     return {"ok": True}

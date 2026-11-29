@@ -65,3 +65,33 @@ class Movimiento(Base):
     fecha: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=ahora)
 
     producto: Mapped[Producto] = relationship(back_populates="movimientos")
+
+
+class Venta(Base):
+    __tablename__ = "ventas"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    usuario_id: Mapped[Optional[int]] = mapped_column(ForeignKey("usuarios.id", ondelete="SET NULL"), index=True)
+    total: Mapped[float] = mapped_column(Float, default=0.0)
+    fecha: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=ahora)
+
+    usuario: Mapped[Optional[Usuario]] = relationship()
+    detalles: Mapped[list["VentaDetalle"]] = relationship(
+        back_populates="venta", cascade="all, delete-orphan", order_by="VentaDetalle.id.asc()"
+    )
+
+
+class VentaDetalle(Base):
+    __tablename__ = "venta_detalles"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    venta_id: Mapped[int] = mapped_column(ForeignKey("ventas.id", ondelete="CASCADE"), index=True)
+    producto_id: Mapped[Optional[int]] = mapped_column(ForeignKey("productos.id", ondelete="SET NULL"), index=True)
+    nombre_producto: Mapped[str] = mapped_column(String(120))  # copia histórica
+    cantidad: Mapped[int] = mapped_column(Integer)
+    precio_unitario: Mapped[float] = mapped_column(Float)
+    subtotal: Mapped[float] = mapped_column(Float)
+
+    venta: Mapped[Venta] = relationship(back_populates="detalles")
+    producto: Mapped[Optional[Producto]] = relationship()
+

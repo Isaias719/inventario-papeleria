@@ -146,3 +146,37 @@ class Resumen(BaseModel):
     unidades_en_stock: int
     valor_inventario: float
     productos_bajo_stock: int
+
+
+# ---------- ventas / carrito de compra ----------
+
+class ItemVentaCrear(BaseModel):
+    producto_id: int
+    cantidad: int = Field(gt=0)
+
+
+class VentaCrear(BaseModel):
+    items: list[ItemVentaCrear] = Field(min_length=1)
+
+
+class ItemVentaSalida(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    producto_id: Optional[int]
+    nombre_producto: str
+    cantidad: int
+    precio_unitario: float
+    subtotal: float
+
+
+class VentaSalida(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    fecha: datetime
+    total: float
+    usuario_id: Optional[int] = None
+    usuario_nombre: Optional[str] = None
+    detalles: list[ItemVentaSalida] = []
+

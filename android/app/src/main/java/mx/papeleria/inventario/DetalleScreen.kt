@@ -49,9 +49,15 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DetalleScreen(id: Int, onVolver: () -> Unit, onEditar: (Int) -> Unit) {
+fun DetalleScreen(
+    id: Int,
+    onVolver: () -> Unit,
+    onEditar: (Int) -> Unit,
+    onAgregarAlCarrito: ((Producto) -> Unit)? = null,
+) {
     val contexto = LocalContext.current
     val scope = rememberCoroutineScope()
+    var agregadoMsg by remember { mutableStateOf<String?>(null) }
 
     var producto by remember { mutableStateOf<Producto?>(null) }
     var historial by remember { mutableStateOf<List<Movimiento>>(emptyList()) }
@@ -122,9 +128,21 @@ fun DetalleScreen(id: Int, onVolver: () -> Unit, onEditar: (Int) -> Unit) {
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (onAgregarAlCarrito != null) {
+                    FilledTonalButton(
+                        onClick = {
+                            onAgregarAlCarrito(p)
+                            agregadoMsg = "¡'${p.nombre}' agregado a la venta!"
+                        },
+                        enabled = p.stock > 0,
+                    ) { Text("🛒 Vender") }
+                }
                 Button(onClick = { tipoMovimiento = "entrada" }) { Text("Entrada") }
                 Button(onClick = { tipoMovimiento = "salida" }) { Text("Salida") }
                 OutlinedButton(onClick = { tipoMovimiento = "ajuste" }) { Text("Ajustar") }
+            }
+            agregadoMsg?.let {
+                Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium)
             }
 
             Text("Etiqueta QR", style = MaterialTheme.typography.titleMedium)

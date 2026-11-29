@@ -194,3 +194,43 @@ def test_empleados_y_roles():
 def test_admin_no_puede_desactivarse_a_si_mismo():
     yo = client.get("/auth/me").json()
     assert client.put(f"/usuarios/{yo['id']}/activo", json={"activo": False}).status_code == 400
+
+
+def test_registrar_venta_carrito_y_descuento_de_stock():
+    p1 = crear(nombre="Marcador negro", precio=20.0, stock=10)
+    p2 = crear(nombre="Cartulina blanca", precio=8.5, stock=5)
+
+    venta_data = {
+        "items": [
+            {"producto_id": p1["id"], "cantidad": 2},
+            {"producto_id": p2["id"], "cantidad": 3},
+        ]
+    }
+    r = client.post("/ventas", json=venta_data)
+    assert r.status_code == 201, r.text
+    venta = r.json()
+    # total: 2 * 20.0 + 3 * 8.5 = 40.0 + 25.5 = 65.5
+    assert venta["total"] == 65.5
+    assert len(venta["detalles"]) == 2
+
+    # Verificar que el stock de los productos se redujo
+    assert client.get(f"/productos/{p1['id']}").json()["stock"] == 8
+    assert client.get(f"/productos/{p2['id']}").json()["stock"] == 2
+
+    # Verificar que se registraron los movimientos de salida
+    movs = client.get(f"/productos/{p1['id']}/movimientos").json()
+    assert any(m["tipo"] == "salida" and m["cantidad"] == 2 and f"Venta #{venta['id']}" in m["nota"] for m in movs)
+
+    # Verificar consulta de ventas
+    ventas = client.get("/ventas").json()
+    assert any(v["id"] == venta["id"] for v in ventas)
+
+
+def test_venta_falla_si_stock_insuficiente():
+    p = crear(nombre="Tijeras", precio=35.0, stock=2)
+    r = client.post("/ventas", json={"items": [{"producto_id": p["id"], "cantidad": 5}]})
+    assert r.status_code == 400
+    assert "Stock insuficiente" in r.json()["detail"]
+    # El stock debe seguir intacto
+    assert client.get(f"/productos/{p['id']}").json()["stock"] == 2
+

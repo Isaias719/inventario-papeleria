@@ -57,7 +57,7 @@ fun LoginScreen() {
         Modifier.fillMaxSize().padding(24.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
     ) {
-        Text("Inventario Papelería", style = MaterialTheme.typography.headlineMedium)
+        Text("Libretita DB", style = MaterialTheme.typography.headlineMedium)
         Text(
             if (primeraVez) "Primera vez: crea la cuenta del administrador."
             else "Inicia sesión para continuar.",

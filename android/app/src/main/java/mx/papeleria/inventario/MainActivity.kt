@@ -45,6 +45,25 @@ fun AppNav() {
                 onAbrir = { id -> nav.navigate("detalle/$id") },
                 onNuevo = { nav.navigate("form") },
                 onUsuarios = { nav.navigate("usuarios") },
+                onVenta = { nav.navigate("venta") },
+            )
+        }
+        composable("venta") {
+            VentaScreen(
+                vm = vm,
+                onVolver = { nav.popBackStack() },
+                onEscanearParaCarrito = { nav.navigate("escaner_carrito") },
+            )
+        }
+        composable("escaner_carrito") {
+            EscanerScreen(
+                onVolver = { nav.popBackStack() },
+                onEncontrado = { },
+                onNuevo = { },
+                onProducto = { prod ->
+                    vm.agregarAlCarrito(prod, 1)
+                    nav.popBackStack()
+                },
             )
         }
         composable("usuarios") {
@@ -67,6 +86,7 @@ fun AppNav() {
                 id = entrada.arguments!!.getInt("id"),
                 onVolver = { nav.popBackStack() },
                 onEditar = { id -> nav.navigate("form?id=$id") },
+                onAgregarAlCarrito = { prod -> vm.agregarAlCarrito(prod, 1) },
             )
         }
         composable(

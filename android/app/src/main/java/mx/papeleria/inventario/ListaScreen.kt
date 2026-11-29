@@ -55,6 +55,7 @@ fun ListaScreen(
     onAbrir: (Int) -> Unit,
     onNuevo: () -> Unit,
     onUsuarios: () -> Unit,
+    onVenta: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
 
@@ -73,6 +74,10 @@ fun ListaScreen(
             TopAppBar(
                 title = { Text("Inventario") },
                 actions = {
+                    TextButton(onClick = onVenta) {
+                        val cant = vm.totalArticulosCarrito
+                        if (cant > 0) Text("🛒 ($cant)") else Text("🛒 Venta")
+                    }
                     TextButton(onClick = onEscanear) { Text("Escanear") }
                     Box {
                         TextButton(onClick = { menu = true }) { Text("Más") }

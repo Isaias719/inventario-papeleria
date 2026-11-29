@@ -54,6 +54,7 @@ fun EscanerScreen(
     onVolver: () -> Unit,
     onEncontrado: (Int) -> Unit,
     onNuevo: (String) -> Unit,
+    onProducto: ((Producto) -> Unit)? = null,
 ) {
     val contexto = LocalContext.current
     var permiso by remember {
@@ -80,7 +81,13 @@ fun EscanerScreen(
             .onSuccess { respuesta ->
                 val producto = respuesta.body()
                 when {
-                    respuesta.isSuccessful && producto != null -> onEncontrado(producto.id)
+                    respuesta.isSuccessful && producto != null -> {
+                        if (onProducto != null) {
+                            onProducto(producto)
+                        } else {
+                            onEncontrado(producto.id)
+                        }
+                    }
                     respuesta.code() == 404 -> noRegistrado = leido
                     else -> {
                         error = "Error del servidor (${respuesta.code()})"
