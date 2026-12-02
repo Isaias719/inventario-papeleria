@@ -234,3 +234,20 @@ def test_venta_falla_si_stock_insuficiente():
     # El stock debe seguir intacto
     assert client.get(f"/productos/{p['id']}").json()["stock"] == 2
 
+
+def test_web_app_y_cors():
+    r = anonimo.get("/")
+    assert r.status_code == 200
+    assert "Libretita DB" in r.text
+    assert anonimo.get("/web/js/scanner.js").status_code == 200
+    preflight = anonimo.options(
+        "/productos",
+        headers={
+            "Origin": "http://localhost:5173",
+            "Access-Control-Request-Method": "GET",
+            "Access-Control-Request-Headers": "Authorization",
+        },
+    )
+    assert preflight.status_code == 200
+    assert preflight.headers.get("access-control-allow-origin") == "*"
+

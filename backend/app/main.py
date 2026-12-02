@@ -1,7 +1,11 @@
 import difflib
+from pathlib import Path
 from typing import Optional
 
 from fastapi import APIRouter, Depends, FastAPI, File, HTTPException, Query, Response, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session
 
@@ -13,8 +17,16 @@ from .models import ahora
 Base.metadata.create_all(bind=engine)
 
 MAX_FOTO_BYTES = 3 * 1024 * 1024
+WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 
 app = FastAPI(title="Inventario Papelería", version="2.0.0")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 # Todas las rutas de inventario exigen un JWT válido (encabezado Authorization: Bearer ...)
 router = APIRouter(dependencies=[Depends(usuario_actual)])
 
@@ -398,3 +410,10 @@ def health():
 
 app.include_router(auth.router)
 app.include_router(router)
+
+if WEB_DIR.is_dir():
+    app.mount("/web", StaticFiles(directory=str(WEB_DIR)), name="web")
+
+    @app.get("/", include_in_schema=False)
+    def web_index():
+        return FileResponse(WEB_DIR / "index.html")

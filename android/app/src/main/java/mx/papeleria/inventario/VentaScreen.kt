@@ -357,9 +357,9 @@ fun ItemCarritoCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // Foto o icono miniatura
-            if (item.producto.tiene_foto && item.producto.foto_url != null) {
+            if (item.producto.fotoUrl != null) {
                 AsyncImage(
-                    model = Net.urlFoto(item.producto.foto_url),
+                    model = Net.urlFoto(item.producto.fotoUrl),
                     contentDescription = null,
                     modifier = Modifier
                         .size(48.dp)

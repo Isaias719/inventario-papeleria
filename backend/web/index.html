@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Libretita DB — Punto de Venta e Inventario</title>
+  <link rel="stylesheet" href="/web/styles.css" />
+</head>
+<body>
+  <!-- Contenedor de notificaciones -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- VISTA DE AUTENTICACIÓN -->
+  <main id="auth-view" class="auth-shell hidden">
+    <section class="auth-card">
+      <div class="brand-lockup">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+            <path d="M8 7h8M8 11h6" />
+          </svg>
+        </div>
+        <div>
+          <h1>Libretita DB</h1>
+          <p class="muted">Sistema Web de Inventario y Punto de Venta</p>
+        </div>
+      </div>
+
+      <div id="auth-alert" class="alert hidden"></div>
+
+      <!-- Formulario Login -->
+      <form id="login-form" class="stack hidden">
+        <h2>Iniciar sesión</h2>
+        <label class="field">
+          <span>Correo electrónico</span>
+          <input id="login-email" type="email" autocomplete="email" required placeholder="usuario@papeleria.com" />
+        </label>
+        <label class="field">
+          <span>Contraseña</span>
+          <input id="login-password" type="password" autocomplete="current-password" required placeholder="••••••••" />
+        </label>
+        <button id="login-submit" type="submit" class="btn btn-primary btn-lg">Entrar</button>
+      </form>
+
+      <!-- Formulario Registro Inicial (solo cuando la BD no tiene usuarios) -->
+      <form id="register-form" class="stack hidden">
+        <h2>Crear administrador inicial</h2>
+        <p class="muted small">La base de datos está vacía. Crea la primera cuenta de administrador.</p>
+        <label class="field">
+          <span>Nombre</span>
+          <input id="reg-name" type="text" required maxlength="80" placeholder="Ej. Isaías" />
+        </label>
+        <label class="field">
+          <span>Correo electrónico</span>
+          <input id="reg-email" type="email" required maxlength="120" placeholder="admin@papeleria.com" />
+        </label>
+        <label class="field">
+          <span>Contraseña (mínimo 8 caracteres)</span>
+          <input id="reg-password" type="password" required minlength="8" placeholder="••••••••" />
+        </label>
+        <button id="reg-submit" type="submit" class="btn btn-primary btn-lg">Crear cuenta y entrar</button>
+      </form>
+
+      <!-- Configuración de servidor API -->
+      <details class="server-config">
+        <summary>Conexión al servidor API</summary>
+        <div class="stack-sm">
+          <label class="field">
+            <span>URL del Backend (FastAPI)</span>
+            <input id="api-url-input" type="url" placeholder="https://inventario-papeleria-api.onrender.com" />
+          </label>
+          <div class="row-gap">
+            <button id="api-url-save" type="button" class="btn btn-secondary btn-sm">Guardar y probar</button>
+            <button id="api-url-reset" type="button" class="btn btn-ghost btn-sm">Usar nube Render</button>
+          </div>
+          <p id="api-status-text" class="muted small"></p>
+        </div>
+      </details>
+    </section>
+  </main>
+
+  <!-- VISTA PRINCIPAL DE LA APLICACIÓN -->
+  <div id="app-shell" class="app-shell hidden">
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand-mini">
+          <span class="brand-dot"></span>
+          <strong>Libretita DB</strong>
+        </div>
+        <span id="server-pill" class="pill pill-ok" title="Conectado al backend">Conectado</span>
+      </div>
+
+      <nav class="tabs" aria-label="Secciones principales">
+        <button class="tab active" data-tab="pos">Punto de Venta</button>
+        <button class="tab" data-tab="inventory">Inventario</button>
+        <button class="tab" data-tab="sales">Ventas</button>
+        <button class="tab hidden" data-tab="users" id="tab-users-btn">Usuarios</button>
+      </nav>
+
+      <div class="topbar-right">
+        <div class="user-chip">
+          <span id="user-name-label" class="user-name"></span>
+          <span id="user-role-badge" class="badge"></span>
+        </div>
+        <button id="logout-btn" class="btn btn-ghost btn-sm" type="button">Salir</button>
+      </div>
+    </header>
+
+    <!-- BARRA PERSISTENTE DEL LECTOR DE CÓDIGOS EXTERNO -->
+    <section class="scanner-bar" aria-label="Lector de códigos de barras externo">
+      <div class="scanner-input-wrap">
+        <svg class="scanner-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M3 5v14M7 5v14M10 5v14M14 5v14M17 5v14M21 5v14" />
+        </svg>
+        <input
+          id="scanner-input"
+          type="text"
+          autocomplete="off"
+          placeholder="Escanea código de barras o SKU (ej. PAP-0001) y presiona Enter..."
+          aria-label="Código de barras o SKU"
+        />
+        <button id="scanner-submit-btn" type="button" class="btn btn-primary btn-sm">Buscar / Agregar</button>
+      </div>
+
+      <div class="scanner-controls">
+        <span id="scanner-status-pill" class="pill pill-info" title="Detecta lectores USB o Bluetooth en modo teclado">
+          HID USB/BT listo
+        </span>
+        <span id="last-scan-badge" class="last-scan hidden"></span>
+
+        <label class="toggle-chip" title="Mantener el cursor listo en el campo del escáner en Punto de Venta">
+          <input id="scanner-autofocus-toggle" type="checkbox" checked />
+          <span>Auto-foco</span>
+        </label>
+
+        <label class="toggle-chip" title="Emitir sonido al escanear">
+          <input id="scanner-sound-toggle" type="checkbox" checked />
+          <span>Sonido</span>
+        </label>
+
+        <button id="serial-connect-btn" type="button" class="btn btn-secondary btn-sm hidden" title="Para lectores configurados en modo puerto Serial / COM">
+          Conectar Serial
+        </button>
+      </div>
+    </section>
+
+    <!-- RESUMEN KPI -->
+    <section class="kpi-grid" aria-label="Resumen del inventario">
+      <article class="kpi-card">
+        <span class="kpi-label">Productos</span>
+        <strong id="kpi-total-productos" class="kpi-value">—</strong>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Unidades en stock</span>
+        <strong id="kpi-unidades" class="kpi-value">—</strong>
+      </article>
+      <article class="kpi-card">
+        <span class="kpi-label">Valor del inventario</span>
+        <strong id="kpi-valor" class="kpi-value">—</strong>
+      </article>
+      <article class="kpi-card kpi-card-warn" id="kpi-bajo-card" role="button" tabindex="0" title="Ver productos con bajo stock">
+        <span class="kpi-label">Bajo stock</span>
+        <strong id="kpi-bajo-stock" class="kpi-value">—</strong>
+      </article>
+    </section>
+
+    <!-- CONTENIDO DE PESTAÑAS -->
+    <main class="workspace">
+      <!-- TAB 1: PUNTO DE VENTA (POS) -->
+      <section id="view-pos" class="tab-panel pos-layout">
+        <div class="panel catalog-panel">
+          <div class="panel-header">
+            <h2>Catálogo rápido</h2>
+            <div class="pos-filters">
+              <input id="pos-search" type="search" placeholder="Buscar por nombre, alias o código..." />
+              <select id="pos-category">
+                <option value="">Todas las categorías</option>
+              </select>
+            </div>
+          </div>
+          <div id="pos-products-grid" class="pos-grid"></div>
+        </div>
+
+        <aside class="panel cart-panel" aria-label="Carrito de venta">
+          <div class="panel-header">
+            <h2>Carrito de venta</h2>
+            <button id="cart-clear-btn" type="button" class="btn btn-ghost btn-sm">Vaciar</button>
+          </div>
+
+          <div id="cart-items" class="cart-items"></div>
+
+          <div class="cart-footer">
+            <div class="cart-summary-row">
+              <span>Artículos</span>
+              <strong id="cart-count">0</strong>
+            </div>
+            <div class="cart-summary-row total-row">
+              <span>Total</span>
+              <strong id="cart-total">$0.00</strong>
+            </div>
+
+            <div class="cash-calc">
+              <label class="field-inline">
+                <span>Efectivo recibido</span>
+                <input id="cart-cash-input" type="number" min="0" step="0.50" placeholder="0.00" />
+              </label>
+              <div class="cart-summary-row">
+                <span>Cambio</span>
+                <strong id="cart-change">$0.00</strong>
+              </div>
+            </div>
+
+            <button id="cart-checkout-btn" type="button" class="btn btn-success btn-lg" disabled>
+              Finalizar venta
+            </button>
+          </div>
+        </aside>
+      </section>
+
+      <!-- TAB 2: INVENTARIO -->
+      <section id="view-inventory" class="tab-panel hidden">
+        <div class="panel">
+          <div class="panel-header wrap">
+            <div class="row-gap">
+              <h2>Inventario de productos</h2>
+              <button id="inv-new-btn" type="button" class="btn btn-primary">+ Nuevo producto</button>
+            </div>
+            <div class="inv-filters">
+              <input id="inv-search" type="search" placeholder="Buscar nombre, alias, SKU o código..." />
+              <select id="inv-category">
+                <option value="">Todas las categorías</option>
+              </select>
+              <label class="toggle-chip">
+                <input id="inv-low-stock" type="checkbox" />
+                <span>Solo bajo stock</span>
+              </label>
+              <button id="inv-refresh-btn" type="button" class="btn btn-secondary btn-sm">Actualizar</button>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Producto</th>
+                  <th>SKU / Código</th>
+                  <th>Categoría</th>
+                  <th>Precio</th>
+                  <th>Stock</th>
+                  <th class="text-right">Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="inv-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: HISTORIAL DE VENTAS -->
+      <section id="view-sales" class="tab-panel hidden">
+        <div class="panel">
+          <div class="panel-header">
+            <h2>Últimas ventas registradas</h2>
+            <button id="sales-refresh-btn" type="button" class="btn btn-secondary btn-sm">Actualizar</button>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Folio</th>
+                  <th>Fecha</th>
+                  <th>Vendedor</th>
+                  <th>Artículos</th>
+                  <th>Total</th>
+                  <th class="text-right">Ticket</th>
+                </tr>
+              </thead>
+              <tbody id="sales-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: USUARIOS (ADMIN) -->
+      <section id="view-users" class="tab-panel hidden">
+        <div class="panel">
+          <div class="panel-header">
+            <h2>Gestión de usuarios</h2>
+            <button id="user-new-btn" type="button" class="btn btn-primary">+ Nuevo usuario</button>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Nombre</th>
+                  <th>Correo</th>
+                  <th>Rol</th>
+                  <th>Estado</th>
+                  <th class="text-right">Acción</th>
+                </tr>
+              </thead>
+              <tbody id="users-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL: CREAR / EDITAR PRODUCTO -->
+  <div id="product-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="product-modal-title">Nuevo producto</h3>
+        <button class="btn btn-ghost btn-sm modal-close" data-close="product-modal" type="button">✕</button>
+      </div>
+      <form id="product-form" class="stack">
+        <input id="prod-id" type="hidden" />
+        <div class="grid-2">
+          <label class="field">
+            <span>Nombre *</span>
+            <input id="prod-nombre" type="text" required maxlength="120" placeholder="Cuaderno profesional rayado" />
+          </label>
+          <label class="field">
+            <span>Código de barras (escaneable)</span>
+            <input id="prod-codigo" type="text" maxlength="64" data-scanner-field="true" placeholder="Escanea o escribe el código" />
+          </label>
+        </div>
+
+        <div class="grid-2">
+          <label class="field">
+            <span>Categoría *</span>
+            <input id="prod-categoria" type="text" required maxlength="60" list="category-suggestions" placeholder="Cuadernos" />
+            <datalist id="category-suggestions"></datalist>
+          </label>
+          <label class="field">
+            <span>Alias / palabras clave</span>
+            <input id="prod-alias" type="text" maxlength="255" placeholder="libreta, Scribe, 100 hojas" />
+          </label>
+        </div>
+
+        <div class="grid-4">
+          <label class="field">
+            <span>Precio ($) *</span>
+            <input id="prod-precio" type="number" min="0" step="0.01" required value="0" />
+          </label>
+          <label class="field" id="prod-stock-wrap">
+            <span>Stock inicial *</span>
+            <input id="prod-stock" type="number" min="0" step="1" required value="0" />
+          </label>
+          <label class="field">
+            <span>Stock mínimo</span>
+            <input id="prod-stock-min" type="number" min="0" step="1" required value="0" />
+          </label>
+          <label class="field">
+            <span>Unidad</span>
+            <input id="prod-unidad" type="text" required maxlength="30" value="pieza" />
+          </label>
+        </div>
+
+        <label class="field">
+          <span>Foto del producto (opcional, máx 3 MB)</span>
+          <input id="prod-foto" type="file" accept="image/*" />
+        </label>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost modal-close" data-close="product-modal">Cancelar</button>
+          <button id="prod-submit-btn" type="submit" class="btn btn-primary">Guardar producto</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: MOVIMIENTOS DE INVENTARIO -->
+  <div id="movement-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <div>
+          <h3 id="mov-modal-title">Movimientos</h3>
+          <p id="mov-modal-subtitle" class="muted small"></p>
+        </div>
+        <button class="btn btn-ghost btn-sm modal-close" data-close="movement-modal" type="button">✕</button>
+      </div>
+
+      <form id="movement-form" class="mov-form">
+        <input id="mov-prod-id" type="hidden" />
+        <label class="field">
+          <span>Tipo</span>
+          <select id="mov-tipo">
+            <option value="entrada">Entrada (+)</option>
+            <option value="salida">Salida (-)</option>
+            <option value="ajuste">Ajuste (fijar stock)</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Cantidad</span>
+          <input id="mov-cantidad" type="number" min="0" step="1" required value="1" />
+        </label>
+        <label class="field grow">
+          <span>Nota</span>
+          <input id="mov-nota" type="text" maxlength="255" placeholder="Ej. Resurtido proveedor" />
+        </label>
+        <button type="submit" class="btn btn-primary">Registrar</button>
+      </form>
+
+      <h4>Historial reciente</h4>
+      <div class="table-wrap max-h-300">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Fecha</th>
+              <th>Tipo</th>
+              <th>Cantidad</th>
+              <th>Nota</th>
+            </tr>
+          </thead>
+          <tbody id="mov-history-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: TICKET DE VENTA -->
+  <div id="ticket-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal modal-sm">
+      <div class="modal-header no-print">
+        <h3>Ticket de venta</h3>
+        <button class="btn btn-ghost btn-sm modal-close" data-close="ticket-modal" type="button">✕</button>
+      </div>
+      <div id="ticket-content" class="ticket-paper"></div>
+      <div class="modal-footer no-print">
+        <button type="button" class="btn btn-ghost modal-close" data-close="ticket-modal">Cerrar</button>
+        <button id="ticket-print-btn" type="button" class="btn btn-primary">Imprimir ticket</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: NUEVO USUARIO -->
+  <div id="user-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h3>Nuevo usuario</h3>
+        <button class="btn btn-ghost btn-sm modal-close" data-close="user-modal" type="button">✕</button>
+      </div>
+      <form id="user-form" class="stack">
+        <label class="field">
+          <span>Nombre *</span>
+          <input id="usr-nombre" type="text" required maxlength="80" />
+        </label>
+        <label class="field">
+          <span>Correo electrónico *</span>
+          <input id="usr-email" type="email" required maxlength="120" />
+        </label>
+        <label class="field">
+          <span>Contraseña (mín. 8 caracteres) *</span>
+          <input id="usr-password" type="password" required minlength="8" />
+        </label>
+        <label class="field">
+          <span>Rol</span>
+          <select id="usr-rol">
+            <option value="empleado">Empleado</option>
+            <option value="admin">Administrador</option>
+          </select>
+        </label>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost modal-close" data-close="user-modal">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Crear usuario</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script type="module" src="/web/js/app.js"></script>
+</body>
+</html>
