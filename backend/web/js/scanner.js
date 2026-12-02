@@ -46,10 +46,17 @@ export class ScannerManager {
     if (!inputEl) return;
 
     inputEl.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" || e.key === "Tab") {
+      const isScanEnd =
+        e.key === "Enter" ||
+        e.key === "Tab" ||
+        (e.ctrlKey && (e.key.toLowerCase() === "j" || e.key.toLowerCase() === "m"));
+
+      if (isScanEnd) {
         const val = inputEl.value.trim();
-        if (val) {
+        if (val || e.ctrlKey) {
           e.preventDefault();
+        }
+        if (val) {
           inputEl.value = "";
           this._emit(val, "input");
         }
@@ -194,18 +201,20 @@ export class ScannerManager {
 
   _handleGlobalKeyDown(e) {
     if (!this.enabled) return;
-    if (e.ctrlKey || e.altKey || e.metaKey) return;
 
     const target = e.target;
+    const isCtrlSuffix =
+      e.ctrlKey && !e.altKey && !e.metaKey &&
+      (e.key.toLowerCase() === "j" || e.key.toLowerCase() === "m");
 
     // 1) Si el foco está en el campo dedicado del escáner, lo maneja su propio listener
     if (this.dedicatedInput && target === this.dedicatedInput) {
       return;
     }
 
-    // 2) Si está en un campo de código de barras de un formulario, evitar submit al escanear Enter
+    // 2) Si está en un campo de código de barras de un formulario, evitar submit/Ctrl+J al escanear
     if (target && target.dataset && target.dataset.scannerField === "true") {
-      if (e.key === "Enter") {
+      if (e.key === "Enter" || isCtrlSuffix) {
         e.preventDefault();
         target.value = target.value.trim();
         if (target.value) this.beep("ok");
@@ -213,12 +222,14 @@ export class ScannerManager {
       return;
     }
 
+    if ((e.ctrlKey && !isCtrlSuffix) || e.altKey || e.metaKey) return;
+
     // 3) Si el usuario está escribiendo en otro input/textarea/select normal, no interceptar
     if (this._isEditable(target)) {
       return;
     }
 
-    // 4) Si hay un modal abierto (excepto modales sin inputs), ignorar captura global
+    // 4) Si hay un modal abierto, ignorar captura global
     if (document.querySelector(".modal-backdrop:not(.hidden)")) {
       return;
     }
@@ -226,8 +237,8 @@ export class ScannerManager {
     const now = performance.now();
     const delta = now - this._lastTime;
 
-    if (e.key === "Enter" || e.key === "Tab") {
-      if (this._buffer.length >= 3 && delta <= 120) {
+    if (e.key === "Enter" || e.key === "Tab" || isCtrlSuffix) {
+      if (this._buffer.length >= 3 && delta <= 150) {
         e.preventDefault();
         e.stopPropagation();
         const code = this._buffer.trim();
@@ -239,18 +250,20 @@ export class ScannerManager {
       return;
     }
 
+    if (e.ctrlKey) return;
+
     if (e.key.length === 1) {
-      if (this._buffer.length === 0 || delta <= 85) {
+      if (this._buffer.length === 0 || delta <= 120) {
         this._buffer += e.key;
         this._lastTime = now;
         clearTimeout(this._resetTimer);
-        this._resetTimer = setTimeout(() => this._clearBuffer(), 180);
+        this._resetTimer = setTimeout(() => this._clearBuffer(), 220);
       } else {
         // Pulsación humana lenta: reiniciar buffer con la nueva tecla
         this._buffer = e.key;
         this._lastTime = now;
         clearTimeout(this._resetTimer);
-        this._resetTimer = setTimeout(() => this._clearBuffer(), 180);
+        this._resetTimer = setTimeout(() => this._clearBuffer(), 220);
       }
     }
   }
