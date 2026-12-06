@@ -3,7 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0284c7" />
   <title>Libretita DB — Punto de Venta e Inventario</title>
+  <link rel="icon" type="image/png" href="/web/icon.png" />
+  <link rel="manifest" href="/web/manifest.json" />
   <link rel="stylesheet" href="/web/styles.css" />
 </head>
 <body>
@@ -75,6 +78,9 @@
             <button id="api-url-reset" type="button" class="btn btn-ghost btn-sm">Usar nube Render</button>
           </div>
           <p id="api-status-text" class="muted small"></p>
+          <a id="auth-download-link" href="/descargar" download="Libretita_DB_Web.html" class="btn btn-secondary btn-sm">
+            Descargar página para Windows (.html)
+          </a>
         </div>
       </details>
     </section>
@@ -99,6 +105,12 @@
       </nav>
 
       <div class="topbar-right">
+        <button id="pwa-install-btn" class="btn btn-secondary btn-sm hidden" type="button" title="Instalar como aplicación en Windows">
+          Instalar en Windows
+        </button>
+        <a id="topbar-download-link" href="/descargar" download="Libretita_DB_Web.html" class="btn btn-secondary btn-sm" title="Descargar versión HTML para abrir en Windows">
+          Descargar (.html)
+        </a>
         <div class="user-chip">
           <span id="user-name-label" class="user-name"></span>
           <span id="user-role-badge" class="badge"></span>

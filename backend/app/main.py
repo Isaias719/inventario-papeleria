@@ -417,3 +417,18 @@ if WEB_DIR.is_dir():
     @app.get("/", include_in_schema=False)
     def web_index():
         return FileResponse(WEB_DIR / "index.html")
+
+    @app.get("/sw.js", include_in_schema=False)
+    def web_sw():
+        return FileResponse(WEB_DIR / "sw.js", media_type="application/javascript")
+
+    @app.get("/descargar", include_in_schema=False)
+    def descargar_web():
+        archivo = WEB_DIR / "Libretita_DB_Web.html"
+        if not archivo.is_file():
+            raise HTTPException(status_code=404, detail="Versión descargable no disponible")
+        return FileResponse(
+            archivo,
+            media_type="text/html",
+            filename="Libretita_DB_Web.html",
+        )

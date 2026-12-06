@@ -152,6 +152,7 @@ async function init() {
 
   bindEvents();
   setupScannerUI();
+  setupInstallAndDownloadUI();
 
   if (api.token) {
     try {
@@ -176,6 +177,44 @@ function setupScannerUI() {
   if (scanner.isSerialSupported()) {
     $("serial-connect-btn").classList.remove("hidden");
   }
+}
+
+function setupInstallAndDownloadUI() {
+  const isFileMode = window.location.protocol === "file:";
+  if (isFileMode) {
+    $("auth-download-link")?.classList.add("hidden");
+    $("topbar-download-link")?.classList.add("hidden");
+    return;
+  }
+
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  }
+
+  let deferredPrompt = null;
+  const installBtn = $("pwa-install-btn");
+
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+    installBtn?.classList.remove("hidden");
+  });
+
+  installBtn?.addEventListener("click", async () => {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    const { outcome } = await deferredPrompt.userChoice;
+    deferredPrompt = null;
+    if (outcome === "accepted") {
+      installBtn.classList.add("hidden");
+      toast("Libretita DB instalada en Windows", "ok");
+    }
+  });
+
+  window.addEventListener("appinstalled", () => {
+    installBtn?.classList.add("hidden");
+    deferredPrompt = null;
+  });
 }
 
 // ── Auth View ─────────────────────────────────────────────────────────────────
